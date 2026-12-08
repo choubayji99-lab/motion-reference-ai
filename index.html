@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motion Reference AI Studio</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:#080d1b;
+color:white;
+}
+header{
+background:#151d32;
+padding:20px;
+border-bottom:1px solid #303b55;
+}
+header h2{color:#facc15;margin:0}
+header p{color:#aab4cc;font-size:13px}
+main{max-width:800px;margin:auto;padding:20px}
+h1{font-size:28px}
+.card{
+background:#151d32;
+border:1px solid #34415e;
+padding:20px;
+border-radius:15px;
+margin:20px 0;
+}
+.upload{
+border:2px dashed #65718c;
+border-radius:12px;
+padding:25px 12px;
+text-align:center;
+}
+input[type=file]{
+width:100%;
+margin-top:15px;
+}
+.preview{
+width:100%;
+max-height:300px;
+object-fit:contain;
+margin-top:15px;
+display:none;
+border-radius:10px;
+}
+select{
+width:100%;
+padding:13px;
+margin:8px 0;
+border-radius:8px;
+background:#080d1b;
+color:white;
+border:1px solid #56627d;
+}
+button{
+width:100%;
+padding:16px;
+background:#facc15;
+color:#111827;
+font-size:16px;
+font-weight:bold;
+border:0;
+border-radius:10px;
+cursor:pointer;
+}
+button:disabled{opacity:.4}
+.small{color:#aab4cc;font-size:13px}
+footer{text-align:center;padding:25px;color:#8993aa}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>⚡ MOTION AI STUDIO</h2>
+<p>AI Character Motion Transfer Platform</p>
+</header>
+
+<main>
+
+<h1>Motion Reference AI</h1>
+<p class="small">Transfer reference movements to your AI character.</p>
+
+<div class="card">
+<h3>01. Upload Character Image</h3>
+<div class="upload">
+📸
+<p>Select Your AI Character Photo</p>
+<input type="file" id="photo" accept="image/*">
+<img id="imagePreview" class="preview">
+</div>
+</div>
+
+<div class="card">
+<h3>02. Upload Motion Reference Video</h3>
+<div class="upload">
+🎬
+<p>Select Motion Reference Video</p>
+<input type="file" id="video" accept="video/*">
+<video id="videoPreview" class="preview" controls></video>
+</div>
+</div>
+
+<div class="card">
+<h3>03. Motion Settings</h3>
+
+<p>Motion Type</p>
+<select id="movement">
+<option>Full Body Movement</option>
+<option>Walking</option>
+<option>Dancing</option>
+<option>Model Posing</option>
+<option>Hand Gestures</option>
+</select>
+
+<p>Video Quality</p>
+<select id="quality">
+<option>720p</option>
+<option>1080p</option>
+</select>
+
+<p>Aspect Ratio</p>
+<select id="ratio">
+<option>9:16 Portrait</option>
+<option>16:9 Landscape</option>
+<option>1:1 Square</option>
+</select>
+</div>
+
+<div class="card">
+<h3>04. Generate AI Video</h3>
+<p class="small">
+Upload both files to prepare your motion transfer project.
+</p>
+
+<button id="generate" disabled>
+GENERATE VIDEO 🚀
+</button>
+
+<p id="status" class="small">
+Waiting for image and video uploads...
+</p>
+</div>
+
+</main>
+
+<footer>
+Motion Reference AI Studio © 2026
+</footer>
+
+<script>
+const photo=document.getElementById("photo");
+const video=document.getElementById("video");
+
+const img=document.getElementById("imagePreview");
+const vid=document.getElementById("videoPreview");
+
+const btn=document.getElementById("generate");
+const status=document.getElementById("status");
+
+photo.addEventListener("change",()=>{
+if(photo.files[0]){
+img.src=URL.createObjectURL(photo.files[0]);
+img.style.display="block";
+checkFiles();
+}
+});
+
+video.addEventListener("change",()=>{
+if(video.files[0]){
+vid.src=URL.createObjectURL(video.files[0]);
+vid.style.display="block";
+checkFiles();
+}
+});
+
+function checkFiles(){
+const ready=photo.files.length>0 && video.files.length>0;
+
+btn.disabled=!ready;
+
+status.textContent=ready
+?"Both files uploaded successfully. Backend connection is pending."
+:"Please upload both files.";
+}
+
+btn.addEventListener("click",()=>{
+status.textContent=
+"Frontend ready! AI motion engine has not been connected yet.";
+});
+</script>
+
+</body>
+</html>
