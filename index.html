@@ -1,53 +1,78 @@
-const crypto = require("crypto");
-const KLING_API = "https://api-singapore.klingai.com";
-const ENDPOINT = "/v1/videos/motion-control";
-
-function reply(statusCode, data) {
-  return { statusCode, headers: {
-    "Content-Type":"application/json",
-    "Access-Control-Allow-Origin":"*",
-    "Access-Control-Allow-Headers":"Content-Type",
-    "Access-Control-Allow-Methods":"POST, OPTIONS"
-  }, body:JSON.stringify(data) };
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion Reference AI Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#080d1b;color:#fff}
+header{background:#151d32;padding:20px;border-bottom:1px solid #303b55}header h2{color:#facc15;margin:0}
+header p,.small{color:#aab4cc;font-size:13px;line-height:1.5}main{max-width:800px;margin:auto;padding:20px}
+.card{background:#151d32;border:1px solid #34415e;padding:20px;border-radius:15px;margin:20px 0}
+.upload{border:2px dashed #65718c;border-radius:12px;padding:25px 12px;text-align:center}
+input[type=file]{width:100%;margin-top:15px;color:white}.preview{width:100%;max-height:300px;object-fit:contain;margin-top:15px;display:none;border-radius:10px;background:#080d1b}
+select,textarea{width:100%;padding:13px;margin:8px 0;border-radius:8px;background:#080d1b;color:white;border:1px solid #56627d}
+textarea{min-height:85px}button{width:100%;padding:16px;background:#facc15;color:#111827;font-size:16px;font-weight:bold;border:0;border-radius:10px}
+button:disabled{opacity:.4}#status{white-space:pre-wrap}#resultVideo{width:100%;display:none;margin-top:15px;border-radius:10px;background:#000}
+.note{background:#222d45;border-radius:8px;padding:12px;color:#cbd5e1;font-size:13px;line-height:1.5}footer{text-align:center;padding:25px;color:#8993aa}
+</style></head><body>
+<header><h2>⚡ MOTION AI STUDIO</h2><p>AI Character Motion Transfer Platform</p></header>
+<main><h1>Motion Reference AI</h1><p class="small">Transfer reference movements to your AI character.</p>
+<div class="card"><h3>01. Upload Character Image</h3><div class="upload">📸<p>Select Your AI Character Photo</p>
+<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"><img id="imagePreview" class="preview" alt="Character preview"></div></div>
+<div class="card"><h3>02. Upload Motion Reference Video</h3><div class="upload">🎬<p>Select Motion Reference Video</p>
+<input type="file" id="video" accept="video/mp4,video/quicktime,video/webm"><video id="videoPreview" class="preview" controls playsinline></video></div></div>
+<div class="card"><h3>03. Motion Settings</h3>
+<label>Motion Type</label><select id="movement"><option>Full Body Movement</option><option>Walking</option><option>Dancing</option><option>Model Posing</option><option>Hand Gestures</option></select>
+<label>Generation Mode</label><select id="quality"><option value="std">Standard</option><option value="pro">Professional</option></select>
+<label>Reference Video Format</label><select id="ratio"><option>9:16 Portrait</option><option>16:9 Landscape</option><option>1:1 Square</option></select>
+<p class="note">The output framing generally follows the reference video. The format selector is a reminder and does not force a crop.</p>
+<label>Additional instructions (optional)</label><textarea id="customPrompt" placeholder="Preserve the character's face, hairstyle, outfit and body proportions."></textarea></div>
+<div class="card"><h3>04. Generate AI Video</h3><p class="small">Files upload to Cloudinary first, then Netlify securely submits the request to Kling.</p>
+<button id="generate" disabled>GENERATE VIDEO 🚀</button><p id="status" class="small" aria-live="polite">Waiting for image and video uploads...</p>
+<video id="resultVideo" controls playsinline></video><p><a id="downloadLink" style="display:none;color:#facc15" download="motion-reference-result.mp4">Download generated video</a></p></div>
+</main><footer>Motion Reference AI Studio © 2026</footer>
+<script>
+const CLOUDINARY_CLOUD_NAME="k5faltgu";
+const CLOUDINARY_UPLOAD_PRESET="motion_ai_upload";
+const photo=document.getElementById("photo"),video=document.getElementById("video");
+const img=document.getElementById("imagePreview"),vid=document.getElementById("videoPreview");
+const btn=document.getElementById("generate"),statusEl=document.getElementById("status");
+const resultVideo=document.getElementById("resultVideo"),downloadLink=document.getElementById("downloadLink");
+photo.addEventListener("change",()=>{if(photo.files[0]){img.src=URL.createObjectURL(photo.files[0]);img.style.display="block"}checkFiles()});
+video.addEventListener("change",()=>{if(video.files[0]){vid.src=URL.createObjectURL(video.files[0]);vid.style.display="block"}checkFiles()});
+function checkFiles(){const ready=!!photo.files[0]&&!!video.files[0];btn.disabled=!ready;statusEl.textContent=ready?"Files selected. Press Generate Video to upload and start.":"Please select both a character image and a reference video."}
+function setStatus(s){statusEl.textContent=s}
+async function uploadCloudinary(file,type){
+ const form=new FormData();form.append("file",file);form.append("upload_preset",CLOUDINARY_UPLOAD_PRESET);form.append("folder","motion-ai");
+ const r=await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${type}/upload`,{method:"POST",body:form});
+ const d=await r.json();if(!r.ok||!d.secure_url)throw Error(d.error?.message||`Cloudinary ${type} upload failed`);return d.secure_url;
 }
-function jwt(accessKey, secretKey) {
-  const now=Math.floor(Date.now()/1000);
-  const enc=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
-  const unsigned=enc({alg:"HS256",typ:"JWT"})+"."+enc({iss:accessKey,exp:now+1800,nbf:now-5});
-  return unsigned+"."+crypto.createHmac("sha256",secretKey).update(unsigned).digest("base64url");
+async function createTask(imageUrl,videoUrl){
+ const movement=document.getElementById("movement").value,mode=document.getElementById("quality").value;
+ const extra=document.getElementById("customPrompt").value.trim();
+ const prompt=[`Transfer the motion from the reference video to the character in the supplied image. Motion style: ${movement}. Preserve the character identity, face, hairstyle, clothing and body proportions as closely as possible.`,extra].filter(Boolean).join(" ");
+ const r=await fetch("/.netlify/functions/kling-generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create",prompt,imageUrl,videoUrl,mode})});
+ const d=await r.json();if(!r.ok)throw Error(d.error||JSON.stringify(d.details||d));
+ const id=d.task_id||d.data?.task_id;if(!id)throw Error("Kling response has no task ID: "+JSON.stringify(d));return id;
 }
-function cloudinaryUrl(value,type) {
-  try { const u=new URL(value); return u.protocol==="https:" && u.hostname==="res.cloudinary.com" && u.pathname.includes(`/${type}/upload/`); }
-  catch { return false; }
+async function pollTask(taskId){
+ for(let i=1;i<=60;i++){
+  await new Promise(ok=>setTimeout(ok,10000));setStatus(`Kling is processing… status check ${i}/60`);
+  const r=await fetch("/.netlify/functions/kling-generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status",taskId})});
+  const d=await r.json();if(!r.ok)throw Error(d.error||JSON.stringify(d.details||d));
+  const p=d.data||d,s=p.task_status||p.status;
+  if(["succeed","success","completed"].includes(s)){const v=p.task_result?.videos||p.videos||[];const url=v[0]?.url||p.task_result?.video_url||p.video_url;if(!url)throw Error("Task succeeded but response has no video URL: "+JSON.stringify(d));return url}
+  if(["failed","error"].includes(s))throw Error(p.task_status_msg||p.message||"Kling generation failed");
+ }
+ throw Error("Still processing after 10 minutes. Check the task again later.");
 }
-exports.handler=async event=>{
-  if(event.httpMethod==="OPTIONS")return reply(200,{});
-  if(event.httpMethod!=="POST")return reply(405,{error:"POST method required"});
-  const access=process.env.KLING_ACCESS_KEY,secret=process.env.KLING_SECRET_KEY;
-  if(!access||!secret)return reply(500,{error:"Add KLING_ACCESS_KEY and KLING_SECRET_KEY in Netlify environment variables."});
-  let body;try{body=JSON.parse(event.body||"{}")}catch{return reply(400,{error:"Invalid JSON body"});}
-  try{
-    const token=jwt(access,secret),action=body.action||"create";
-    let url,method="POST",payload;
-    if(action==="status"){
-      if(!body.taskId||!/^[A-Za-z0-9_-]+$/.test(body.taskId))return reply(400,{error:"Valid taskId required"});
-      method="GET";url=`${KLING_API}${ENDPOINT}/${encodeURIComponent(body.taskId)}`;
-    }else if(action==="create"){
-      const {prompt,imageUrl,videoUrl}=body;
-      if(!prompt||!imageUrl||!videoUrl)return reply(400,{error:"prompt, imageUrl and videoUrl are required"});
-      if(!cloudinaryUrl(imageUrl,"image")||!cloudinaryUrl(videoUrl,"video"))return reply(400,{error:"Use HTTPS Cloudinary image and video upload URLs"});
-      payload={
-        model_name:process.env.KLING_MODEL_NAME||"kling-v1-5",
-        image:imageUrl,video:videoUrl,character_orientation:"video",
-        mode:body.mode==="pro"?"pro":"std",
-        prompt:String(prompt).slice(0,2500),keep_original_sound:true
-      };
-      url=`${KLING_API}${ENDPOINT}`;
-    }else return reply(400,{error:"action must be create or status"});
-    const r=await fetch(url,{method,headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},...(method==="POST"?{body:JSON.stringify(payload)}:{})});
-    const raw=await r.text();let data;try{data=JSON.parse(raw)}catch{data={raw_response:raw}}
-    if(!r.ok)return reply(r.status,{error:"Kling API request failed",details:data});
-    if(data.code!==undefined&&data.code!==0)return reply(502,{error:data.message||"Kling API returned an error",details:data});
-    return reply(200,data);
-  }catch(e){return reply(500,{error:e.message||"Unexpected server error"});}
-};
+btn.addEventListener("click",async()=>{
+ if(!photo.files[0]||!video.files[0])return;btn.disabled=true;resultVideo.style.display="none";downloadLink.style.display="none";
+ try{
+  setStatus("Uploading character image to Cloudinary…");const imageUrl=await uploadCloudinary(photo.files[0],"image");
+  setStatus("Uploading reference video to Cloudinary…");const videoUrl=await uploadCloudinary(video.files[0],"video");
+  setStatus("Submitting request to Kling…");const id=await createTask(imageUrl,videoUrl);
+  setStatus(`Kling task submitted: ${id}\nWaiting for result…`);const out=await pollTask(id);
+  resultVideo.src=out;resultVideo.style.display="block";downloadLink.href=out;downloadLink.style.display="inline-block";setStatus("Video generation completed.");
+ }catch(e){setStatus("Error: "+e.message)}finally{btn.disabled=!(photo.files[0]&&video.files[0])}
+});
+</script></body></html>
