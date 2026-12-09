@@ -1,5 +1,5 @@
 
-const KLING_API = "https://api-sg.klingai.com";
+const KLING_API = "https://api-singapore.klingai.com";
 
 exports.handler = async (event) => {
   const headers = {
